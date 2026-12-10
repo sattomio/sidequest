@@ -2,11 +2,14 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>サイドクエスト</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0c0d14">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="サイドクエスト">
 <meta name="claude:search" content="恋人同士で使うオープンワールドゲーム風のサイドミッションアプリ。ゲーム内スマホのような画面で、依頼する側がメッセージで街の地図にピンを立てたお使いミッションを送り、こなす側が受注・完了すると好感度が上がる。背景に街の地図とHUD、手前にホーム画面・メッセージ・マップ・ジョブ一覧のあるスマホ。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
@@ -208,15 +211,31 @@ input:focus,textarea:focus{outline:none;border-color:var(--pink)}
 .res small{color:var(--sub);display:block;font-size:12px}
 .srch{display:flex;gap:6px}.srch input{flex:1}
 .loc .btns{display:flex;gap:6px;flex:none}
+/* phone-only: the page itself is the phone */
+html,body{background:#0c0d14}
+.island,.sb{display:none!important}
+.phone,.phone.down{position:fixed;inset:0;margin:0 auto;width:100%;max-width:520px;height:100dvh;aspect-ratio:auto;border-radius:0;padding:0;box-shadow:none;transform:none}
+.scr{border-radius:0;padding-top:env(safe-area-inset-top)}
+.homeInd{height:calc(24px + env(safe-area-inset-bottom));align-items:start;padding-top:10px}
+.banner{top:calc(8px + env(safe-area-inset-top))}
+.cin{padding-top:calc(76px + env(safe-area-inset-top))}
+.clock{font-size:min(96px,24vw);margin-top:18px}
+.date{font-size:17px}
+.wg{position:relative;background:rgba(20,18,36,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:22px;padding:14px 16px;margin-bottom:10px;display:grid;gap:4px}
+.wg small{font-size:12px;font-weight:800;opacity:.8}
+.wg .pts{font:400 44px/1 Anton,Oswald,sans-serif}
+.wg .lvl{display:flex;justify-content:space-between;font-size:13px;font-weight:700;opacity:.9}
+.wg .pbar{margin-top:4px}
+.wg .gain{position:absolute;right:16px;top:14px;height:auto;margin:0}
+.wg .objw{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.15);font-size:14px;font-weight:700}
+.wg .objw b{color:var(--gold);display:inline;font-size:inherit}
+.app .sq{width:min(68px,17vw);height:min(68px,17vw)}
+.app{font-size:13px}
+.mtop{background:none;padding:8px 10px}
+.mtop .back{background:rgba(17,19,29,.92);border-radius:22px;padding:0 16px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 </style>
 </head>
 <body>
-<div class="scene" id="scene"><svg id="ssvg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg></div>
-<div class="mini" aria-label="ミニマップ"><div id="mmap"></div><span class="n">N</span></div>
-<div class="brand disp">SIDE <span>QUEST</span></div>
-<div class="hud"><div class="pts" id="hPts"></div><div class="lv" id="hLv"></div><div class="hbar"><i id="hBar"></i></div><div class="gain" id="gain"></div></div>
-<div class="obj" id="obj"></div>
-<button class="phoneBtn" id="phoneBtn" aria-label="スマホを出す"><svg class="ic" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>スマホ（↑）</button>
 
 <div class="phone" id="phone"><div class="scr">
   <div class="island"></div>
@@ -310,7 +329,7 @@ function drawScene(){
   g+='<g stroke="#2a1050" stroke-width="3" fill="none" stroke-linecap="round">'+[[600,220],[642,198],[684,236],[1120,180]].map(([x,y])=>`<path d="M${x-10} ${y}q5-6 10 0q5-6 10 0"/>`).join('')+'</g>';
   $('#ssvg').innerHTML=g;
 }
-drawScene();
+if($('#ssvg'))drawScene();
 let AC=null,snd=true;try{snd=localStorage.getItem('sq-snd')!=='0'}catch(e){}
 const ac=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){AC=null}return AC};
 document.addEventListener('pointerdown',()=>ac(),{once:true});
@@ -319,16 +338,16 @@ const SFX={noti(){tone(988,0,.18);tone(1319,.12,.32)},ring(){[0,.17,.6,.77].forE
  fanfare(){[523,659,784,1047].forEach((f,i)=>tone(f,i*.11,.4,'square',.06));tone(1047,.48,1.4,'triangle',.13);tone(784,.48,1.4,'triangle',.08);tone(659,.48,1.4,'triangle',.06);tone(131,0,1.6,'sawtooth',.05)}};
 let shown=null,cuT;
 const fmtP=v=>`<span class="hh">♥</span>${String(v).padStart(4,'0')}`;
-function countTo(p){const el=$('#hPts');if(shown===null){shown=p;el.innerHTML=fmtP(p);return}if(p===shown)return;
+function countTo(p){if(shown===null){shown=p}const el=$('#hPts');if(p===shown){if(el&&!el.innerHTML)el.innerHTML=fmtP(p);return}
   const from=shown,d=p-from,t0=performance.now();shown=p;
-  if(d>0){const f=$('#gain');f.textContent='+'+d;f.classList.remove('go');void f.offsetWidth;f.classList.add('go')}
-  cancelAnimationFrame(cuT);const step=t=>{const k=Math.min(1,(t-t0)/1500),e=1-Math.pow(1-k,3);el.innerHTML=fmtP(Math.round(from+d*e));if(k<1)cuT=requestAnimationFrame(step)};cuT=requestAnimationFrame(step)}
+  if(d>0){const f=$('#gain');if(f){f.textContent='+'+d;f.classList.remove('go');void f.offsetWidth;f.classList.add('go')}}
+  cancelAnimationFrame(cuT);const step=t=>{const k=Math.min(1,(t-t0)/1500),e=1-Math.pow(1-k,3),x=$('#hPts');if(x)x.innerHTML=fmtP(Math.round(from+d*e));if(k<1)cuT=requestAnimationFrame(step)};cuT=requestAnimationFrame(step)}
 /* ---------- real maps ---------- */
 const pinIcon=(i,cls,lab)=>L.divIcon({className:'lpw',iconSize:[60,74],iconAnchor:[30,51],html:`<div class="lpin ${cls}"><div class="head">${ic(i)}</div><span class="d">${esc(lab)}</span></div>`});
 const meIcon=()=>L.divIcon({className:'lpw',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="lme ${me.hd==null?'dot':''}" style="--r:${me.hd||0}deg"><svg viewBox="0 0 24 24"><path d="M12 2l7 19-7-4-7 4z"/></svg></div>`});
 let mm=null,mg=null,pm=null,pg=null;
 const RT={},ARR={};
-function initMini(){if(!window.L)return;
+function initMini(){if(!window.L||!$('#mmap'))return;
   mm=L.map('mmap',{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false}).setView([me.lat,me.lng],15);
   L.tileLayer(TILE,TOPT).addTo(mm);mg=L.layerGroup().addTo(mm)}
 function ensurePmap(){if(pm||!window.L)return;
@@ -371,13 +390,14 @@ async function revGeo(d){
     if(n){cf.p=n;if(app==='new')render()}}catch(e){}}
 function checkArrive(){if(role!=='do')return;for(const m of act())if(!ARR[m.id]&&hav(me,m)<0.04){ARR[m.id]=1;banner('目的地に到着',`「${m.title}」完了報告しよう`)}}
 
+function objText(){const a=act()[0],o=open()[0],eta=a&&RT[a.id]&&RT[a.id].min!=null?` · 徒歩${RT[a.id].min}分`:'';
+  return role==='do'?(a?`目的：<b>${esc(a.place||'目的地')}</b>へ（${fmtD(dist(a))}${eta}）`:o?`${esc(her())}から依頼が届いています`:'自由行動中'):(a?`${esc(him())}が「${esc(a.title)}」を遂行中`:'メッセージからミッションを送ろう')}
 function renderWorld(){
   if(mm){mm.setView([me.lat,me.lng],mm.getZoom(),{animate:false});marks(mg,false)}
   const p=total(),i=level(p),lo=LEVELS[i][0],hi=LEVELS[i+1]?.[0];
-  countTo(p);$('#hLv').textContent=`${her()}の好感度：${LEVELS[i][1]}`;
-  $('#hBar').style.width=(hi?(p-lo)/(hi-lo)*100:100)+'%';
-  const a=act()[0],o=open()[0],eta=a&&RT[a.id]&&RT[a.id].min!=null?` · 徒歩${RT[a.id].min}分`:'';
-  $('#obj').innerHTML=role==='do'?(a?`目的：<b>${esc(a.place||'目的地')}</b>へ（${fmtD(dist(a))}${eta}）`:o?`${esc(her())}から依頼が届いています。スマホを確認しよう`:'自由行動中'):(a?`${esc(him())}が「${esc(a.title)}」を遂行中`:'スマホのメッセージからミッションを送ろう');
+  countTo(p);const lv=$('#hLv');if(lv)lv.textContent=LEVELS[i][1];
+  const hb=$('#hBar');if(hb)hb.style.width=(hi?(p-lo)/(hi-lo)*100:100)+'%';
+  const ob=$('#obj');if(ob)ob.innerHTML=objText();
 }
 
 const top=(title)=>`<div class="top"><button class="back" data-go="home" aria-label="ホームへ戻る">‹ ホーム</button><h2>${title}</h2></div>`;
@@ -408,7 +428,7 @@ const S={
   const A=[['msg','メッセージ','#34c759',role==='do'?open().length:0],['map','マップ','#0a84ff',0],['list','ジョブ','#ff9f0a',act().length],['love','好感度','#ff5fa2',0]];
   if(role==='ask')A.push(['new','依頼する','#8e5cf6',0]);
   A.push(['set','設定','#636366',0]);
-  return `<div class="wall"></div><div class="home"><div class="clock">${hm(now)}</div><div class="date">${dayS(now)}</div>${n}
+  return `<div class="wall"></div><div class="home"><div class="clock">${hm(now)}</div><div class="date">${dayS(now)}</div>${(()=>{const p=total(),i=level(p),lo=LEVELS[i][0],hi=LEVELS[i+1]?.[0];return `<button class="wg noti" data-go="love" style="margin-bottom:10px"><small>${esc(her())}の好感度</small><div class="pts" id="hPts">${fmtP(shown??p)}</div><div class="lvl"><span id="hLv">${LEVELS[i][1]}</span><span>${hi?`次まで ${hi-p}`:'MAX'}</span></div><div class="pbar"><i id="hBar" style="width:${hi?(p-lo)/(hi-lo)*100:100}%"></i></div><div class="gain" id="gain"></div><div class="objw" id="obj">${objText()}</div></button>`})()}${n}
    <div class="apps">${A.map(([k,l,c,b])=>`<button class="app" data-go="${k}"><span class="sq" style="background:${c}">${k==='love'?heart():ic(k==='new'?'plus':k==='set'?'gear':k)}</span>${l}${b?`<span class="badge">${b}</span>`:''}</button>`).join('')}</div></div>`;
  },
  msg(){
@@ -483,8 +503,7 @@ setInterval(()=>{$('#sbT').textContent=hm(Date.now());if(app==='home')render()},
 let bh;
 function banner(tag,msg){const b=$('#banner');b.innerHTML=`<small>${esc(tag)}</small><div>${esc(msg)}</div>`;b.classList.add('show');SFX.noti();clearTimeout(bh);bh=setTimeout(()=>b.classList.remove('show'),3400);
   if(!up)setUp(true);const p=$('#phone');p.classList.remove('buzz');void p.offsetWidth;p.classList.add('buzz')}
-function setUp(v){up=v;$('#phone').classList.toggle('down',!v);$('#phoneBtn').style.visibility=v?'hidden':'visible'}
-$('#phoneBtn').onclick=()=>setUp(true);
+function setUp(v){up=true}
 const goHome=()=>{app='home';sel=null;pick=false;render()};
 $('#homeBtn').onclick=()=>{if(app==='home')setUp(false);else goHome()};
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;
